@@ -158,7 +158,7 @@ export function RadarDashboard({
 
     for (const j of jobs) {
       pCounts[j.platform_id] = (pCounts[j.platform_id] ?? 0) + 1;
-      if (new Date(j.first_seen_at).getTime() >= cutoff24h) new24h += 1;
+      if (j.source_posted_at && new Date(j.source_posted_at).getTime() >= cutoff24h) new24h += 1;
       if (j.is_worldwide) {
         worldwideCount += 1;
         cCounts.WORLDWIDE = (cCounts.WORLDWIDE ?? 0) + 1;
@@ -255,7 +255,9 @@ export function RadarDashboard({
         const sa = matches[a.id]?.score ?? 0;
         const sb = matches[b.id]?.score ?? 0;
         if (sb !== sa) return sb - sa;
-        return b.first_seen_at.localeCompare(a.first_seen_at);
+        const da = a.source_posted_at ?? a.first_seen_at;
+        const db = b.source_posted_at ?? b.first_seen_at;
+        return db.localeCompare(da);
       });
     }
 

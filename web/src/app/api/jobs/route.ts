@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
         .from("jobs")
         .select("*")
         .eq("is_active", true)
+        .order("source_posted_at", { ascending: false, nullsFirst: false })
         .order("first_seen_at", { ascending: false })
         .range(offset, offset + pageSize - 1);
 

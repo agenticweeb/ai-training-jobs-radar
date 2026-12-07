@@ -9,25 +9,47 @@ interface JobCardProps {
   onStatusChange: (jobId: string, status: UserJobStatus) => void;
 }
 
-function getFreshness(firstSeenIso: string): {
+function getFreshness(job: Job): {
   label: string;
   tier: "fresh" | "recent" | "older";
+  tooltip: string;
 } {
-  const diffMs = Date.now() - new Date(firstSeenIso).getTime();
+  const postedIso = job.source_posted_at;
+  const seenTooltip = `Detected by radar: ${new Date(job.first_seen_at).toLocaleString()}`;
+
+  if (!postedIso) {
+    const diffMs = Date.now() - new Date(job.first_seen_at).getTime();
+    const mins = Math.max(1, Math.floor(diffMs / 60000));
+    const hrs = Math.floor(mins / 60);
+    const days = Math.floor(hrs / 24);
+    const seenLabel = mins < 60 ? `${mins}m ago` : hrs < 24 ? `${hrs}h ago` : `${days}d ago`;
+    return {
+      label: `Detected ${seenLabel}`,
+      tier: "older",
+      tooltip: `Platform did not publish a post date · ${seenTooltip}`,
+    };
+  }
+
+  const diffMs = Date.now() - new Date(postedIso).getTime();
   const mins = Math.max(1, Math.floor(diffMs / 60000));
+  const postedTooltip = `Posted by ${job.company}: ${new Date(postedIso).toLocaleString()} · ${seenTooltip}`;
+
   if (mins < 60) {
-    return { label: `NEW • ${mins}m ago`, tier: "fresh" };
+    return { label: `POSTED • ${mins}m ago`, tier: "fresh", tooltip: postedTooltip };
   }
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) {
-    return { label: `${hrs}h ago`, tier: "recent" };
+    return { label: `Posted ${hrs}h ago`, tier: "fresh", tooltip: postedTooltip };
   }
   const days = Math.floor(hrs / 24);
-  return { label: `${days}d ago`, tier: "older" };
+  if (days <= 7) {
+    return { label: `Posted ${days}d ago`, tier: "recent", tooltip: postedTooltip };
+  }
+  return { label: `Posted ${days}d ago`, tier: "older", tooltip: postedTooltip };
 }
 
 export function JobCard({ job, match, onStatusChange }: JobCardProps) {
-  const freshness = getFreshness(job.first_seen_at);
+  const freshness = getFreshness(job);
   const isApplied = job.user_status === "applied";
   const isSaved = job.user_status === "saved";
 
@@ -52,18 +74,26 @@ export function JobCard({ job, match, onStatusChange }: JobCardProps) {
           </div>
 
           {freshness.tier === "fresh" && (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+            <span
+              title={freshness.tooltip}
+              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300"
+            >
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
               {freshness.label}
             </span>
           )}
           {freshness.tier === "recent" && (
-            <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-sky-300">
+            <span
+              title={freshness.tooltip}
+              className="rounded-md bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-sky-300"
+            >
               {freshness.label}
             </span>
           )}
           {freshness.tier === "older" && (
-            <span className="font-mono text-[11px] text-[#6B7685]">{freshness.label}</span>
+            <span title={freshness.tooltip} className="font-mono text-[11px] text-[#6B7685]">
+              {freshness.label}
+            </span>
           )}
         </div>
 

@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
         .from("jobs")
         .select("*")
         .eq("is_active", true)
+        .order("source_posted_at", { ascending: false, nullsFirst: false })
         .order("first_seen_at", { ascending: false })
         .range(offset, offset + 999);
       if (!data || data.length === 0) break;
@@ -126,7 +127,9 @@ export async function POST(req: NextRequest) {
       }))
       .sort((a, b) => {
         if (b.match.score !== a.match.score) return b.match.score - a.match.score;
-        return b.job.first_seen_at.localeCompare(a.job.first_seen_at);
+        const da = a.job.source_posted_at ?? a.job.first_seen_at;
+        const db = b.job.source_posted_at ?? b.job.first_seen_at;
+        return db.localeCompare(da);
       });
 
     let aiUsed = false;
@@ -150,7 +153,9 @@ export async function POST(req: NextRequest) {
         }
         ranked.sort((a, b) => {
           if (b.match.score !== a.match.score) return b.match.score - a.match.score;
-          return b.job.first_seen_at.localeCompare(a.job.first_seen_at);
+          const da = a.job.source_posted_at ?? a.job.first_seen_at;
+          const db = b.job.source_posted_at ?? b.job.first_seen_at;
+          return db.localeCompare(da);
         });
       } catch (err) {
         aiWarning = err instanceof Error ? err.message : "AI rerank failed; using instant match";

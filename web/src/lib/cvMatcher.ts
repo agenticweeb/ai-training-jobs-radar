@@ -129,14 +129,18 @@ export function scoreJobsAgainstCv(
       }
     }
 
-    // 5. Freshness boost so newest matching jobs float to the top (up to +10)
-    const ageHours = (now - new Date(job.first_seen_at).getTime()) / 3600000;
-    if (ageHours <= 6) {
-      score += 10;
-    } else if (ageHours <= 24) {
-      score += 6;
-    } else if (ageHours <= 72) {
-      score += 3;
+    // 5. Freshness boost based on real platform post date (up to +10)
+    if (job.source_posted_at) {
+      const ageHours = (now - new Date(job.source_posted_at).getTime()) / 3600000;
+      if (ageHours <= 24) {
+        score += 10;
+      } else if (ageHours <= 72) {
+        score += 6;
+      } else if (ageHours <= 168) {
+        score += 3;
+      }
+    } else {
+      score += 2;
     }
 
     const clamped = Math.max(5, Math.min(99, Math.round(score)));

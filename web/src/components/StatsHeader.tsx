@@ -61,7 +61,7 @@ export function StatsHeader({
               </h1>
             </div>
             <p className="mt-1 text-sm text-[#8D98A5]">
-              First-seen aggregator across {platforms.length} live ATS feeds · Sorted newest detected first
+              Sorted by actual company post date across {platforms.length} live feeds
             </p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export function StatsHeader({
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface px-3 py-2">
             <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="text-xs text-[#8D98A5]">New 24h</span>
+            <span className="text-xs text-[#8D98A5]">Posted 24h</span>
             <span className="font-mono text-sm font-semibold tabular-nums text-[#F3F5F7]">
               {new24h}
             </span>
