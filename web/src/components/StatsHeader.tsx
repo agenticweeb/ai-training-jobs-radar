@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Globe2, RefreshCw, Sparkles } from "lucide-react";
+import { Activity, Globe2, RefreshCw, Sparkles, UserCheck } from "lucide-react";
 import { PlatformHealth } from "@/types/job";
 
 interface StatsHeaderProps {
@@ -10,8 +10,11 @@ interface StatsHeaderProps {
   platforms: PlatformHealth[];
   lastSyncAt: string | null;
   isRefreshing: boolean;
+  userEmail: string | null;
+  hasCv: boolean;
   onRefresh: () => void;
   onOpenHealth: () => void;
+  onOpenAuthCv: () => void;
 }
 
 function formatRelativeTime(iso: string | null): string {
@@ -32,8 +35,11 @@ export function StatsHeader({
   platforms,
   lastSyncAt,
   isRefreshing,
+  userEmail,
+  hasCv,
   onRefresh,
   onOpenHealth,
+  onOpenAuthCv,
 }: StatsHeaderProps) {
   const healthyCount = platforms.filter(
     (p) => p.latest_run?.status === "success" || p.consecutive_failures === 0
@@ -96,6 +102,19 @@ export function StatsHeader({
               {healthyCount}/{platforms.length} Healthy
             </span>
             <span className="text-[#6B7685]">· {formatRelativeTime(lastSyncAt)}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAuthCv}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+              hasCv
+                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20"
+                : "border-hairline bg-[#F3F5F7] text-[#0B0D10] hover:bg-white"
+            }`}
+          >
+            <UserCheck className="h-3.5 w-3.5" />
+            <span>{hasCv ? "CV Match Active" : userEmail ? "Upload CV" : "Sign In & Match CV"}</span>
           </button>
 
           <button

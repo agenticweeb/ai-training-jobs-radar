@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowUpRight, Check, Star, X } from "lucide-react";
+import { ArrowUpRight, Check, Sparkles, Star, X } from "lucide-react";
 import { Job, UserJobStatus } from "@/types/job";
 
 interface JobCardProps {
   job: Job;
+  match?: { score: number; reasons: string[] };
   onStatusChange: (jobId: string, status: UserJobStatus) => void;
 }
 
@@ -25,7 +26,7 @@ function getFreshness(firstSeenIso: string): {
   return { label: `${days}d ago`, tier: "older" };
 }
 
-export function JobCard({ job, onStatusChange }: JobCardProps) {
+export function JobCard({ job, match, onStatusChange }: JobCardProps) {
   const freshness = getFreshness(job.first_seen_at);
   const isApplied = job.user_status === "applied";
   const isSaved = job.user_status === "saved";
@@ -67,9 +68,31 @@ export function JobCard({ job, onStatusChange }: JobCardProps) {
         </div>
 
         {/* Title */}
-        <h2 className="mt-2.5 font-display text-base font-semibold leading-snug text-[#F3F5F7] group-hover:text-white">
-          {job.title}
-        </h2>
+        <div className="mt-2.5 flex items-start justify-between gap-2">
+          <h2 className="font-display text-base font-semibold leading-snug text-[#F3F5F7] group-hover:text-white">
+            {job.title}
+          </h2>
+          {match && (
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                match.score >= 70
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : match.score >= 45
+                  ? "bg-sky-500/15 text-sky-300"
+                  : "bg-elevated text-[#8D98A5]"
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              {match.score}%
+            </span>
+          )}
+        </div>
+
+        {match && match.reasons.length > 0 && (
+          <p className="mt-1.5 text-[11px] font-medium text-emerald-300/90">
+            {match.reasons.join(" · ")}
+          </p>
+        )}
 
         {/* Pay + Location Row */}
         <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, EyeOff, Globe2, Search, X } from "lucide-react";
+import { Bookmark, EyeOff, Globe2, Search, Sparkles, X } from "lucide-react";
 import { JobFilters, PlatformHealth } from "@/types/job";
 
 export interface CountryOption {
@@ -15,6 +15,10 @@ interface FilterBarProps {
   platformCounts: Record<string, number>;
   countryOptions: CountryOption[];
   filteredCount: number;
+  forYouMode: boolean;
+  hasMatches: boolean;
+  aiUsed: boolean;
+  onToggleForYou: () => void;
   onChange: (next: JobFilters) => void;
 }
 
@@ -49,6 +53,10 @@ export function FilterBar({
   platformCounts,
   countryOptions,
   filteredCount,
+  forYouMode,
+  hasMatches,
+  aiUsed,
+  onToggleForYou,
   onChange,
 }: FilterBarProps) {
   const update = (patch: Partial<JobFilters>) => onChange({ ...filters, ...patch });
@@ -153,9 +161,24 @@ export function FilterBar({
           </span>
         </div>
 
-        {/* Bottom Row: Quick Country Pills & Category Pills */}
+        {/* Bottom Row: For You + Quick Country Pills & Category Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleForYou}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                forYouMode
+                  ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-200"
+                  : "border-hairline bg-surface text-[#C9D1D9] hover:border-emerald-500/40 hover:text-white"
+              }`}
+            >
+              <Sparkles className="h-3 w-3 text-emerald-400" />
+              <span>{hasMatches ? (aiUsed ? "For You (AI Ranked)" : "For You (CV Match)") : "For You (Add CV)"}</span>
+            </button>
+
+            <span className="mx-0.5 h-4 w-px bg-hairline" />
+
             {QUICK_COUNTRY_PILLS.map((opt) => {
               const active = filters.country === opt.value;
               return (

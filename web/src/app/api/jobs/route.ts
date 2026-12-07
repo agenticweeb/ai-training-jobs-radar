@@ -1,11 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { getUserFromRequest } from "@/lib/authServer";
 import { getServiceSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const db = getServiceSupabase();
+    const user = await getUserFromRequest(req);
     const allJobs: Record<string, unknown>[] = [];
     const pageSize = 1000;
 
@@ -23,6 +25,20 @@ export async function GET() {
       if (!data || data.length === 0) break;
       allJobs.push(...data);
       if (data.length < pageSize) break;
+    }
+
+    if (user) {
+      const { data: actions } = await db
+        .from("user_job_actions")
+        .select("job_id, status, notes")
+        .eq("user_id", user.id);
+
+      const actionMap = new Map((actions ?? []).map((a) => [a.job_id, a]));
+      for (const job of allJobs) {
+        const act = actionMap.get(job.id as string);
+        job.user_status = act ? act.status : "new";
+        if (act?.notes) job.user_notes = act.notes;
+      }
     }
 
     const [{ data: platforms, error: platError }, { data: runs }] = await Promise.all([

@@ -100,4 +100,18 @@ TARGET_PLATFORMS: list[PlatformConfig] = [
         board_url="https://apply.workable.com/huggingface",
         slug="huggingface",
     ),
+    PlatformConfig(
+        id="appen",
+        name="Appen",
+        ats_type="greenhouse",
+        board_url="https://boards.greenhouse.io/appen",
+        slug="appen",
+    ),
+    PlatformConfig(
+        id="prolific",
+        name="Prolific",
+        ats_type="greenhouse",
+        board_url="https://boards.greenhouse.io/prolific",
+        slug="prolific",
+    ),
 ]

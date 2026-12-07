@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { Job, JobFilters, PlatformHealth, UserJobStatus } from "@/types/job";
+import { AuthCvModal, UserProfileData } from "./AuthCvModal";
 import { CountryOption, FilterBar } from "./FilterBar";
 import { HealthModal } from "./HealthModal";
 import { JobCard } from "./JobCard";
@@ -10,6 +12,10 @@ import { StatsHeader } from "./StatsHeader";
 interface RadarDashboardProps {
   initialJobs: Job[];
   initialPlatforms: PlatformHealth[];
+}
+
+interface MatchMap {
+  [jobId: string]: { score: number; reasons: string[] };
 }
 
 const DEFAULT_FILTERS: JobFilters = {
@@ -57,7 +63,91 @@ export function RadarDashboard({
   const [platforms, setPlatforms] = useState<PlatformHealth[]>(initialPlatforms);
   const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS);
   const [healthOpen, setHealthOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [profile, setProfile] = useState<UserProfileData | null>(null);
+  const [matches, setMatches] = useState<MatchMap>({});
+  const [aiUsed, setAiUsed] = useState(false);
+  const [forYouMode, setForYouMode] = useState(false);
+
+  const runCvMatch = useCallback(async (token: string, cvText?: string) => {
+    const res = await fetch("/api/cv/match", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(cvText ? { cv_text: cvText } : {}),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setMatches(data.matches ?? {});
+      setAiUsed(Boolean(data.aiUsed));
+      setForYouMode(true);
+    }
+  }, []);
+
+  const loadUserContext = useCallback(
+    async (token: string) => {
+      const [jobsRes, profRes] = await Promise.all([
+        fetch("/api/jobs", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch("/api/profile", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      if (jobsRes.ok) {
+        const jData = await jobsRes.json();
+        setJobs(jData.jobs ?? []);
+        setPlatforms(jData.platforms ?? []);
+      }
+      if (profRes.ok) {
+        const pData = await profRes.json();
+        setProfile(pData.profile ?? null);
+        if (pData.profile?.cv_text) {
+          await runCvMatch(token, pData.profile.cv_text);
+        }
+      }
+    },
+    [runCvMatch]
+  );
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const session = data.session;
+      if (session?.access_token) {
+        setUserEmail(session.user.email ?? null);
+        setAccessToken(session.access_token);
+        loadUserContext(session.access_token);
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) {
+        setUserEmail(session.user.email ?? null);
+        setAccessToken(session.access_token);
+        loadUserContext(session.access_token);
+      } else {
+        setUserEmail(null);
+        setAccessToken(null);
+        setProfile(null);
+        setMatches({});
+        setAiUsed(false);
+        setForYouMode(false);
+      }
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [loadUserContext]);
 
   const { stats, platformCounts, countryOptions } = useMemo(() => {
     const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
@@ -110,10 +200,12 @@ export function RadarDashboard({
     };
   }, [jobs, platforms]);
 
+  const hasMatches = Object.keys(matches).length > 0;
+
   const filteredJobs = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
 
-    return jobs.filter((job) => {
+    const list = jobs.filter((job) => {
       if (filters.showSavedOnly && job.user_status !== "saved") {
         return false;
       }
@@ -157,12 +249,25 @@ export function RadarDashboard({
       }
       return true;
     });
-  }, [jobs, filters]);
+
+    if (forYouMode && hasMatches) {
+      return [...list].sort((a, b) => {
+        const sa = matches[a.id]?.score ?? 0;
+        const sb = matches[b.id]?.score ?? 0;
+        if (sb !== sa) return sb - sa;
+        return b.first_seen_at.localeCompare(a.first_seen_at);
+      });
+    }
+
+    return list;
+  }, [jobs, filters, forYouMode, hasMatches, matches]);
 
   async function handleRefresh() {
     setIsRefreshing(true);
     try {
-      const res = await fetch("/api/jobs", { cache: "no-store" });
+      const headers: Record<string, string> = {};
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+      const res = await fetch("/api/jobs", { cache: "no-store", headers });
       if (res.ok) {
         const data = await res.json();
         setJobs(data.jobs ?? []);
@@ -179,15 +284,31 @@ export function RadarDashboard({
       curr.map((j) => (j.id === jobId ? { ...j, user_status: nextStatus } : j))
     );
 
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
     const res = await fetch(`/api/jobs/${jobId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ user_status: nextStatus }),
     });
 
     if (!res.ok) {
       setJobs(previous);
     }
+  }
+
+  function handleToggleForYou() {
+    if (!hasMatches) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setForYouMode((prev) => !prev);
+  }
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    setAuthModalOpen(false);
   }
 
   return (
@@ -199,8 +320,11 @@ export function RadarDashboard({
         platforms={platforms}
         lastSyncAt={stats.lastSyncAt}
         isRefreshing={isRefreshing}
+        userEmail={userEmail}
+        hasCv={Boolean(profile?.cv_text)}
         onRefresh={handleRefresh}
         onOpenHealth={() => setHealthOpen(true)}
+        onOpenAuthCv={() => setAuthModalOpen(true)}
       />
 
       <FilterBar
@@ -209,6 +333,10 @@ export function RadarDashboard({
         platformCounts={platformCounts}
         countryOptions={countryOptions}
         filteredCount={filteredJobs.length}
+        forYouMode={forYouMode}
+        hasMatches={hasMatches}
+        aiUsed={aiUsed}
+        onToggleForYou={handleToggleForYou}
         onChange={setFilters}
       />
 
@@ -235,6 +363,7 @@ export function RadarDashboard({
               <JobCard
                 key={job.id}
                 job={job}
+                match={forYouMode ? matches[job.id] : undefined}
                 onStatusChange={handleStatusChange}
               />
             ))}
@@ -246,6 +375,21 @@ export function RadarDashboard({
         open={healthOpen}
         platforms={platforms}
         onClose={() => setHealthOpen(false)}
+      />
+
+      <AuthCvModal
+        open={authModalOpen}
+        userEmail={userEmail}
+        accessToken={accessToken}
+        profile={profile}
+        onClose={() => setAuthModalOpen(false)}
+        onMatched={(savedProfile) => {
+          setProfile(savedProfile);
+          if (accessToken) {
+            runCvMatch(accessToken, savedProfile.cv_text ?? undefined);
+          }
+        }}
+        onSignOut={handleSignOut}
       />
     </div>
   );
