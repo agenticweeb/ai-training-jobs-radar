@@ -1,4 +1,5 @@
 import hashlib
+import html
 import re
 from typing import Optional
 from bs4 import BeautifulSoup
@@ -72,7 +73,7 @@ CATEGORY_RULES: list[tuple[str, list[str]]] = [
             "swahili", "french", "spanish", "german", "arabic", "portuguese",
             "japanese", "korean", "mandarin", "chinese", "hindi", "italian",
             "translator", "translation", "bilingual", "multilingual", "localization",
-            "linguist", "language",
+            "linguist", "native speaker",
         ],
     ),
     (
@@ -104,10 +105,11 @@ TAG_KEYWORDS = [
 def strip_html(raw: Optional[str]) -> str:
     if not raw:
         return ""
-    if "<" in raw and ">" in raw:
-        soup = BeautifulSoup(raw, "html.parser")
+    unescaped = html.unescape(html.unescape(raw))
+    if "<" in unescaped and ">" in unescaped:
+        soup = BeautifulSoup(unescaped, "html.parser")
         return " ".join(soup.get_text(separator=" ").split())
-    return " ".join(raw.split())
+    return " ".join(unescaped.split())
 
 
 def make_fingerprint(platform_id: str, external_id: str) -> str:

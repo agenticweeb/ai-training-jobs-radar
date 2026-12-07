@@ -39,6 +39,7 @@ export function AuthCvModal({
   const [password, setPassword] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationSentTo, setVerificationSentTo] = useState<string | null>(null);
 
   const [cvText, setCvText] = useState(profile?.cv_text ?? "");
   const [cvFilename, setCvFilename] = useState(profile?.cv_filename ?? "");
@@ -59,11 +60,21 @@ export function AuthCvModal({
   async function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setVerificationSentTo(null);
     setAuthLoading(true);
     try {
       if (authMode === "signup") {
-        const { error: err } = await supabase.auth.signUp({ email, password });
+        const { data, error: err } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+          },
+        });
         if (err) throw err;
+        if (!data.session) {
+          setVerificationSentTo(email);
+        }
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
@@ -196,6 +207,15 @@ export function AuthCvModal({
           {error && (
             <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
               {error}
+            </div>
+          )}
+
+          {verificationSentTo && !userEmail && (
+            <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+              <p className="font-semibold">Check your email to verify your account</p>
+              <p className="mt-1 text-emerald-300/80">
+                We sent a verification link to <span className="font-mono">{verificationSentTo}</span>. Click the link in your inbox, then sign in here.
+              </p>
             </div>
           )}
 

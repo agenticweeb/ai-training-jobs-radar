@@ -48,8 +48,22 @@ function getFreshness(job: Job): {
   return { label: `Posted ${days}d ago`, tier: "older", tooltip: postedTooltip };
 }
 
+function cleanSnippet(raw: string | null): string | null {
+  if (!raw) return null;
+  const decoded = raw
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+  const stripped = decoded.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return stripped || null;
+}
+
 export function JobCard({ job, match, onStatusChange }: JobCardProps) {
   const freshness = getFreshness(job);
+  const snippet = cleanSnippet(job.description_snippet);
   const isApplied = job.user_status === "applied";
   const isSaved = job.user_status === "saved";
 
@@ -153,9 +167,9 @@ export function JobCard({ job, match, onStatusChange }: JobCardProps) {
         </div>
 
         {/* Snippet */}
-        {job.description_snippet && (
+        {snippet && (
           <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[#8D98A5]">
-            {job.description_snippet}
+            {snippet}
           </p>
         )}
       </div>

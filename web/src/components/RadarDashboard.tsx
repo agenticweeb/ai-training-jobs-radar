@@ -72,6 +72,8 @@ export function RadarDashboard({
   const [matches, setMatches] = useState<MatchMap>({});
   const [aiUsed, setAiUsed] = useState(false);
   const [forYouMode, setForYouMode] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 24;
 
   const runCvMatch = useCallback(async (token: string, cvText?: string) => {
     const res = await fetch("/api/cv/match", {
@@ -264,6 +266,23 @@ export function RadarDashboard({
     return list;
   }, [jobs, filters, forYouMode, hasMatches, matches]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedJobs = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredJobs.slice(start, start + PAGE_SIZE);
+  }, [filteredJobs, safePage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters, forYouMode]);
+
+  function goToPage(page: number) {
+    const clamped = Math.max(1, Math.min(totalPages, page));
+    setCurrentPage(clamped);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function handleRefresh() {
     setIsRefreshing(true);
     try {
@@ -360,16 +379,85 @@ export function RadarDashboard({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-            {filteredJobs.map((job) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                match={forYouMode ? matches[job.id] : undefined}
-                onStatusChange={handleStatusChange}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+              {paginatedJobs.map((job) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  match={forYouMode ? matches[job.id] : undefined}
+                  onStatusChange={handleStatusChange}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <nav
+                aria-label="Pagination"
+                className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hairline bg-surface px-4 py-3"
+              >
+                <span className="font-mono text-xs text-[#8D98A5]">
+                  Showing {(safePage - 1) * PAGE_SIZE + 1}–
+                  {Math.min(safePage * PAGE_SIZE, filteredJobs.length)} of {filteredJobs.length} roles
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => goToPage(safePage - 1)}
+                    disabled={safePage <= 1}
+                    className="rounded-lg border border-hairline bg-obsidian px-3 py-1.5 text-xs font-medium text-[#D0D7DE] hover:border-[#344052] disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter(
+                      (p) =>
+                        p === 1 ||
+                        p === totalPages ||
+                        Math.abs(p - safePage) <= 1
+                    )
+                    .reduce<(number | "ellipsis")[]>((acc, p, idx, arr) => {
+                      if (idx > 0 && p - (arr[idx - 1] as number) > 1) {
+                        acc.push("ellipsis");
+                      }
+                      acc.push(p);
+                      return acc;
+                    }, [])
+                    .map((item, idx) =>
+                      item === "ellipsis" ? (
+                        <span key={`e-${idx}`} className="px-1.5 text-xs text-[#6B7685]">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => goToPage(item)}
+                          className={`min-w-[32px] rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors ${
+                            item === safePage
+                              ? "bg-emerald-500 font-semibold text-[#06120D]"
+                              : "border border-hairline bg-obsidian text-[#8D98A5] hover:border-[#344052] hover:text-[#F3F5F7]"
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+
+                  <button
+                    type="button"
+                    onClick={() => goToPage(safePage + 1)}
+                    disabled={safePage >= totalPages}
+                    className="rounded-lg border border-hairline bg-obsidian px-3 py-1.5 text-xs font-medium text-[#D0D7DE] hover:border-[#344052] disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </nav>
+            )}
+          </>
         )}
       </main>
 
