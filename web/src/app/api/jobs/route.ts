@@ -30,7 +30,7 @@ export async function GET() {
       return NextResponse.json({ error: platError.message }, { status: 500 });
     }
 
-    const latestByPlatform = new Map<string, (typeof runs)[number]>();
+    const latestByPlatform = new Map<string, NonNullable<typeof runs>[number]>();
     for (const run of runs ?? []) {
       if (!latestByPlatform.has(run.platform_id)) {
         latestByPlatform.set(run.platform_id, run);
