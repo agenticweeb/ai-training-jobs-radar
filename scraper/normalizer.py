@@ -170,7 +170,8 @@ def extract_countries(location_raw: str, title: str) -> tuple[list[str], bool, b
                 countries.append(code)
 
     has_country_restriction = len(countries) > 0 or bool(RESTRICTED_LOCATION_RE.search(loc_and_title))
-    explicit_worldwide = bool(WORLDWIDE_RE.search(loc_and_title))
+    # Only treat as Worldwide if location_raw itself says Worldwide/Global/Anywhere (not "Global Public Sector" in title)
+    explicit_worldwide = bool(WORLDWIDE_RE.search(location_raw)) if location_raw else False
 
     is_worldwide = explicit_worldwide and not has_country_restriction
     is_remote = is_worldwide or bool(REMOTE_RE.search(loc_and_title))
