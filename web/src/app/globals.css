@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: dark;
+  --font-space-grotesk: "Space Grotesk", system-ui, sans-serif;
+  --font-jakarta: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-jetbrains: "JetBrains Mono", ui-monospace, monospace;
 }
 
 body {
