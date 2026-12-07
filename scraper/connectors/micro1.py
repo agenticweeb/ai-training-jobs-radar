@@ -79,7 +79,7 @@ class Micro1Connector(BaseConnector):
                     ]
                     desc = " · ".join(p for p in desc_parts if p)
 
-                    loc = item.get("location_type") or "Remote (Worldwide)"
+                    loc = item.get("location_type") or "Remote"
                     jobs.append(
                         RawJob(
                             platform_id=self.platform.id,

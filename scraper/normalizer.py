@@ -7,11 +7,14 @@ from bs4 import BeautifulSoup
 from models import NormalizedJob, RawJob
 
 WORLDWIDE_RE = re.compile(
-    r"\b(worldwide|global|anywhere|international|remote\s*[-–—]\s*global)\b",
+    r"\b(worldwide|global|anywhere|all\s+countries|remote\s*[-–—]\s*global)\b",
     re.IGNORECASE,
 )
-US_ONLY_RE = re.compile(
-    r"\b(us\s+only|united\s+states\s+only|u\.s\.\s+only|authorized\s+to\s+work\s+in\s+the\s+us)\b",
+RESTRICTED_LOCATION_RE = re.compile(
+    r"\b(us\s+only|united\s+states\s+only|u\.s\.\s+only|uk\s+only|canada\s+only|"
+    r"us/can|us\s*&\s*canada|north\s+america|east\s+coast|west\s+coast|"
+    r"europe\s+only|emea\s+only|latam\s+only|apac\s+only|based\s+in|"
+    r"authorized\s+to\s+work\s+in|must\s+reside\s+in)\b",
     re.IGNORECASE,
 )
 REMOTE_RE = re.compile(r"\b(remote|work\s+from\s+home|wfh|distributed|anywhere)\b", re.IGNORECASE)
@@ -26,10 +29,15 @@ PAY_SINGLE_RE = re.compile(
 )
 
 COUNTRY_PATTERNS: dict[str, re.Pattern[str]] = {
-    "KE": re.compile(r"\b(kenya|nairobi)\b", re.IGNORECASE),
-    "US": re.compile(r"\b(united\s+states|usa|u\.s\.a\.|u\.s\.)\b", re.IGNORECASE),
-    "UK": re.compile(r"\b(united\s+kingdom|uk|u\.k\.|london|england|britain)\b", re.IGNORECASE),
-    "CA": re.compile(r"\b(canada|toronto|vancouver|montreal|ottawa)\b", re.IGNORECASE),
+    "KE": re.compile(r"\b(kenya|nairobi|mombasa)\b", re.IGNORECASE),
+    "US": re.compile(
+        r"\b(united\s+states|usa|u\.s\.a\.|u\.s\.|us-based|us/can|san\s+francisco|"
+        r"new\s+york|nyc|los\s+angeles|seattle|austin|boston|chicago|dallas|"
+        r"atlanta|bay\s+area|california|texas|north\s+america)\b",
+        re.IGNORECASE,
+    ),
+    "UK": re.compile(r"\b(united\s+kingdom|uk|u\.k\.|london|england|britain|manchester)\b", re.IGNORECASE),
+    "CA": re.compile(r"\b(canada|toronto|vancouver|montreal|ottawa|us/can)\b", re.IGNORECASE),
     "NG": re.compile(r"\b(nigeria|lagos|abuja)\b", re.IGNORECASE),
     "ZA": re.compile(r"\b(south\s+africa|cape\s+town|johannesburg)\b", re.IGNORECASE),
     "GH": re.compile(r"\b(ghana|accra)\b", re.IGNORECASE),
@@ -45,7 +53,7 @@ COUNTRY_PATTERNS: dict[str, re.Pattern[str]] = {
     "MX": re.compile(r"\b(mexico|mexico\s+city|guadalajara)\b", re.IGNORECASE),
     "JP": re.compile(r"\b(japan|tokyo|osaka)\b", re.IGNORECASE),
     "SG": re.compile(r"\b(singapore)\b", re.IGNORECASE),
-    "EU": re.compile(r"\b(europe|eu|emea|netherlands|ireland|italy|portugal)\b", re.IGNORECASE),
+    "EU": re.compile(r"\b(europe|eu|emea|netherlands|amsterdam|ireland|dublin|italy|portugal)\b", re.IGNORECASE),
     "LATAM": re.compile(r"\b(latam|latin\s+america|argentina|colombia|chile|peru)\b", re.IGNORECASE),
     "AU": re.compile(r"\b(australia|sydney|melbourne)\b", re.IGNORECASE),
 }
@@ -141,27 +149,36 @@ def extract_pay(text: str) -> tuple[Optional[str], Optional[float], Optional[flo
     return None, None, None
 
 
-def extract_countries(location_raw: str, full_text: str) -> tuple[list[str], bool, bool]:
-    combined = f"{location_raw} {full_text[:1000]}"
+def extract_countries(location_raw: str, title: str) -> tuple[list[str], bool, bool]:
+    # Only use authoritative location_raw + title (never marketing description boilerplate)
+    loc_and_title = f"{location_raw} {title}".strip()
     countries: list[str] = []
 
-    is_worldwide = bool(WORLDWIDE_RE.search(combined)) and not bool(US_ONLY_RE.search(combined))
-    is_remote = is_worldwide or bool(REMOTE_RE.search(combined))
-
-    if is_worldwide:
-        countries.append("WORLDWIDE")
-    if is_remote:
-        countries.append("REMOTE")
-
     for code, pattern in COUNTRY_PATTERNS.items():
-        if pattern.search(combined):
+        if pattern.search(loc_and_title):
             if code not in countries:
                 countries.append(code)
 
-    if not countries and location_raw:
-        # Check if location explicitly mentions Remote without country restriction
-        if "remote" in location_raw.lower():
-            countries.append("REMOTE")
+    # Also catch explicit 2-letter state/country tokens like ", US" or ", UK" or "(KE)"
+    for code, token_re in [
+        ("US", r"(?:,\s*|\()(?:US|CA|NY|TX|WA|MA)(?:\)|\b)"),
+        ("UK", r"(?:,\s*|\()(?:UK)(?:\)|\b)"),
+        ("KE", r"(?:,\s*|\()(?:KE)(?:\)|\b)"),
+    ]:
+        if re.search(token_re, loc_and_title):
+            if code not in countries:
+                countries.append(code)
+
+    has_country_restriction = len(countries) > 0 or bool(RESTRICTED_LOCATION_RE.search(loc_and_title))
+    explicit_worldwide = bool(WORLDWIDE_RE.search(loc_and_title))
+
+    is_worldwide = explicit_worldwide and not has_country_restriction
+    is_remote = is_worldwide or bool(REMOTE_RE.search(loc_and_title))
+
+    if is_worldwide:
+        countries.insert(0, "WORLDWIDE")
+    if is_remote and "REMOTE" not in countries:
+        countries.append("REMOTE")
 
     return countries, is_worldwide, is_remote
 
@@ -193,7 +210,7 @@ def normalize_job(raw: RawJob, initial_seed_mode: bool = False) -> NormalizedJob
         pay_raw = raw.pay_raw[:80]
 
     countries, is_worldwide, is_remote = extract_countries(
-        location_clean or "", f"{raw.title} {clean_desc}"
+        location_clean or "", raw.title
     )
     category, tags = classify_category(raw.title, clean_desc)
 
