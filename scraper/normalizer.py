@@ -25,16 +25,27 @@ PAY_SINGLE_RE = re.compile(
 )
 
 COUNTRY_PATTERNS: dict[str, re.Pattern[str]] = {
-    "KE": re.compile(r"\b(kenya|nairobi|ke)\b", re.IGNORECASE),
+    "KE": re.compile(r"\b(kenya|nairobi)\b", re.IGNORECASE),
     "US": re.compile(r"\b(united\s+states|usa|u\.s\.a\.|u\.s\.)\b", re.IGNORECASE),
-    "UK": re.compile(r"\b(united\s+kingdom|uk|u\.k\.|london|england)\b", re.IGNORECASE),
-    "CA": re.compile(r"\b(canada|toronto|vancouver|montreal)\b", re.IGNORECASE),
+    "UK": re.compile(r"\b(united\s+kingdom|uk|u\.k\.|london|england|britain)\b", re.IGNORECASE),
+    "CA": re.compile(r"\b(canada|toronto|vancouver|montreal|ottawa)\b", re.IGNORECASE),
     "NG": re.compile(r"\b(nigeria|lagos|abuja)\b", re.IGNORECASE),
     "ZA": re.compile(r"\b(south\s+africa|cape\s+town|johannesburg)\b", re.IGNORECASE),
+    "GH": re.compile(r"\b(ghana|accra)\b", re.IGNORECASE),
+    "EG": re.compile(r"\b(egypt|cairo)\b", re.IGNORECASE),
     "IN": re.compile(r"\b(india|bangalore|bengaluru|mumbai|delhi|hyderabad)\b", re.IGNORECASE),
-    "PH": re.compile(r"\b(philippines|manila)\b", re.IGNORECASE),
-    "EU": re.compile(r"\b(europe|eu|emea|germany|france|spain|poland|netherlands|ireland)\b", re.IGNORECASE),
-    "LATAM": re.compile(r"\b(latam|latin\s+america|brazil|mexico|argentina|colombia)\b", re.IGNORECASE),
+    "PK": re.compile(r"\b(pakistan|karachi|lahore|islamabad)\b", re.IGNORECASE),
+    "PH": re.compile(r"\b(philippines|manila|cebu)\b", re.IGNORECASE),
+    "DE": re.compile(r"\b(germany|berlin|munich|frankfurt)\b", re.IGNORECASE),
+    "FR": re.compile(r"\b(france|paris|lyon)\b", re.IGNORECASE),
+    "ES": re.compile(r"\b(spain|madrid|barcelona)\b", re.IGNORECASE),
+    "PL": re.compile(r"\b(poland|warsaw|krakow)\b", re.IGNORECASE),
+    "BR": re.compile(r"\b(brazil|brasil|sao\s+paulo)\b", re.IGNORECASE),
+    "MX": re.compile(r"\b(mexico|mexico\s+city|guadalajara)\b", re.IGNORECASE),
+    "JP": re.compile(r"\b(japan|tokyo|osaka)\b", re.IGNORECASE),
+    "SG": re.compile(r"\b(singapore)\b", re.IGNORECASE),
+    "EU": re.compile(r"\b(europe|eu|emea|netherlands|ireland|italy|portugal)\b", re.IGNORECASE),
+    "LATAM": re.compile(r"\b(latam|latin\s+america|argentina|colombia|chile|peru)\b", re.IGNORECASE),
     "AU": re.compile(r"\b(australia|sydney|melbourne)\b", re.IGNORECASE),
 }
 

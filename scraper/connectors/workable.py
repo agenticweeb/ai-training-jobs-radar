@@ -17,6 +17,8 @@ def _parse_iso(ts: Optional[str]) -> Optional[datetime]:
 class WorkableConnector(BaseConnector):
     """Connector for Workable public widget JSON API."""
 
+    MAX_JOBS_PER_BOARD = 250
+
     async def fetch_jobs(self) -> list[RawJob]:
         url = f"https://apply.workable.com/api/v1/widget/accounts/{self.platform.slug}"
         data = await self.fetch_json(url)
@@ -24,7 +26,7 @@ class WorkableConnector(BaseConnector):
             return []
 
         jobs: list[RawJob] = []
-        for item in data.get("jobs", []):
+        for item in (data.get("jobs") or [])[: self.MAX_JOBS_PER_BOARD]:
             ext_id = str(item.get("shortcode") or item.get("id") or "").strip()
             title = (item.get("title") or "").strip()
             apply_url = (item.get("url") or item.get("shortlink") or "").strip()

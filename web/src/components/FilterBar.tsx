@@ -1,16 +1,24 @@
 "use client";
 
-import { Bookmark, EyeOff, Search, X } from "lucide-react";
+import { Bookmark, EyeOff, Globe2, Search, X } from "lucide-react";
 import { JobFilters, PlatformHealth } from "@/types/job";
+
+export interface CountryOption {
+  code: string;
+  label: string;
+  count: number;
+}
 
 interface FilterBarProps {
   filters: JobFilters;
   platforms: PlatformHealth[];
+  platformCounts: Record<string, number>;
+  countryOptions: CountryOption[];
   filteredCount: number;
   onChange: (next: JobFilters) => void;
 }
 
-const COUNTRY_OPTIONS = [
+const QUICK_COUNTRY_PILLS = [
   { label: "All", value: "ALL" },
   { label: "Worldwide", value: "WORLDWIDE" },
   { label: "Kenya", value: "KE" },
@@ -38,6 +46,8 @@ const PAY_OPTIONS = [
 export function FilterBar({
   filters,
   platforms,
+  platformCounts,
+  countryOptions,
   filteredCount,
   onChange,
 }: FilterBarProps) {
@@ -46,9 +56,9 @@ export function FilterBar({
   return (
     <section className="sticky top-0 z-20 border-b border-hairline bg-obsidian/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1360px] flex-col gap-3 px-4 py-3.5 sm:px-6">
-        {/* Top Row: Search + Selects + Toggles */}
+        {/* Top Row: Search + Country Dropdown + Platform Dropdown + Pay + Toggles */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7685]" />
             <input
               type="text"
@@ -68,16 +78,33 @@ export function FilterBar({
             )}
           </div>
 
+          <div className="relative flex items-center">
+            <Globe2 className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#8D98A5]" />
+            <select
+              value={filters.country}
+              onChange={(e) => update({ country: e.target.value })}
+              aria-label="Filter by country"
+              className="rounded-lg border border-hairline bg-surface py-2 pl-8 pr-3 text-xs font-medium text-[#D0D7DE] outline-none focus:border-emerald-500/60"
+            >
+              <option value="ALL">All Countries</option>
+              {countryOptions.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label} ({c.count})
+                </option>
+              ))}
+            </select>
+          </div>
+
           <select
             value={filters.platform}
             onChange={(e) => update({ platform: e.target.value })}
             aria-label="Filter by platform"
             className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs font-medium text-[#D0D7DE] outline-none focus:border-emerald-500/60"
           >
-            <option value="ALL">All Platforms</option>
+            <option value="ALL">All Platforms ({platforms.length})</option>
             {platforms.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {p.name} ({platformCounts[p.id] ?? 0})
               </option>
             ))}
           </select>
@@ -126,10 +153,10 @@ export function FilterBar({
           </span>
         </div>
 
-        {/* Bottom Row: Country & Category Pills */}
+        {/* Bottom Row: Quick Country Pills & Category Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {COUNTRY_OPTIONS.map((opt) => {
+            {QUICK_COUNTRY_PILLS.map((opt) => {
               const active = filters.country === opt.value;
               return (
                 <button

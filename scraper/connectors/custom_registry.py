@@ -1,6 +1,6 @@
 from models import PlatformConfig
 
-# Verified public ATS boards for AI training, data annotation, and frontier AI labs.
+# Verified live boards for AI training, RLHF, data annotation, and AI expert networks.
 TARGET_PLATFORMS: list[PlatformConfig] = [
     PlatformConfig(
         id="mercor",
@@ -8,6 +8,34 @@ TARGET_PLATFORMS: list[PlatformConfig] = [
         ats_type="ashby",
         board_url="https://jobs.ashbyhq.com/mercor",
         slug="mercor",
+    ),
+    PlatformConfig(
+        id="micro1",
+        name="micro1",
+        ats_type="micro1",
+        board_url="https://www.micro1.ai/experts/opportunities",
+        slug="micro1",
+    ),
+    PlatformConfig(
+        id="alignerr",
+        name="Alignerr",
+        ats_type="alignerr",
+        board_url="https://www.alignerr.com/jobs",
+        slug="alignerr",
+    ),
+    PlatformConfig(
+        id="mindrift",
+        name="Mindrift (Toloka AI)",
+        ats_type="workable",
+        board_url="https://apply.workable.com/toloka-ai",
+        slug="toloka-ai",
+    ),
+    PlatformConfig(
+        id="turing",
+        name="Turing",
+        ats_type="greenhouse",
+        board_url="https://boards.greenhouse.io/turing",
+        slug="turing",
     ),
     PlatformConfig(
         id="handshake",
@@ -22,6 +50,13 @@ TARGET_PLATFORMS: list[PlatformConfig] = [
         ats_type="greenhouse",
         board_url="https://boards.greenhouse.io/scaleai",
         slug="scaleai",
+    ),
+    PlatformConfig(
+        id="remotasks",
+        name="Outlier / Remotasks",
+        ats_type="greenhouse",
+        board_url="https://boards.greenhouse.io/remotasks",
+        slug="remotasks",
     ),
     PlatformConfig(
         id="snorkelai",
@@ -64,12 +99,5 @@ TARGET_PLATFORMS: list[PlatformConfig] = [
         ats_type="workable",
         board_url="https://apply.workable.com/huggingface",
         slug="huggingface",
-    ),
-    PlatformConfig(
-        id="anthropic",
-        name="Anthropic",
-        ats_type="greenhouse",
-        board_url="https://boards.greenhouse.io/anthropic",
-        slug="anthropic",
     ),
 ]

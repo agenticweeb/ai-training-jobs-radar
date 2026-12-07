@@ -41,6 +41,13 @@ class Database:
         """
         now_iso = datetime.now(timezone.utc).isoformat()
 
+        # Deduplicate incoming batch by fingerprint to prevent 409 conflicts on paginated APIs
+        unique_jobs: dict[str, NormalizedJob] = {}
+        for job in jobs:
+            if job.fingerprint not in unique_jobs:
+                unique_jobs[job.fingerprint] = job
+        jobs = list(unique_jobs.values())
+
         existing_resp = (
             self.client.table("jobs")
             .select("id, fingerprint, missed_scrapes, is_active")

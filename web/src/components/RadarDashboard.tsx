@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Job, JobFilters, PlatformHealth, UserJobStatus } from "@/types/job";
-import { FilterBar } from "./FilterBar";
+import { CountryOption, FilterBar } from "./FilterBar";
 import { HealthModal } from "./HealthModal";
 import { JobCard } from "./JobCard";
 import { StatsHeader } from "./StatsHeader";
@@ -22,6 +22,33 @@ const DEFAULT_FILTERS: JobFilters = {
   search: "",
 };
 
+const COUNTRY_NAMES: Record<string, string> = {
+  WORLDWIDE: "Worldwide",
+  REMOTE: "Remote",
+  KE: "Kenya",
+  US: "United States",
+  UK: "United Kingdom",
+  CA: "Canada",
+  NG: "Nigeria",
+  ZA: "South Africa",
+  GH: "Ghana",
+  EG: "Egypt",
+  IN: "India",
+  PK: "Pakistan",
+  PH: "Philippines",
+  DE: "Germany",
+  FR: "France",
+  ES: "Spain",
+  PL: "Poland",
+  BR: "Brazil",
+  MX: "Mexico",
+  JP: "Japan",
+  SG: "Singapore",
+  EU: "Europe / EU",
+  LATAM: "Latin America",
+  AU: "Australia",
+};
+
 export function RadarDashboard({
   initialJobs,
   initialPlatforms,
@@ -32,10 +59,28 @@ export function RadarDashboard({
   const [healthOpen, setHealthOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const stats = useMemo(() => {
+  const { stats, platformCounts, countryOptions } = useMemo(() => {
     const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
-    const new24h = jobs.filter((j) => new Date(j.first_seen_at).getTime() >= cutoff24h).length;
-    const worldwideCount = jobs.filter((j) => j.is_worldwide).length;
+    const pCounts: Record<string, number> = {};
+    const cCounts: Record<string, number> = {};
+    let new24h = 0;
+    let worldwideCount = 0;
+
+    for (const j of jobs) {
+      pCounts[j.platform_id] = (pCounts[j.platform_id] ?? 0) + 1;
+      if (new Date(j.first_seen_at).getTime() >= cutoff24h) new24h += 1;
+      if (j.is_worldwide) {
+        worldwideCount += 1;
+        cCounts.WORLDWIDE = (cCounts.WORLDWIDE ?? 0) + 1;
+      }
+      if (j.is_remote) {
+        cCounts.REMOTE = (cCounts.REMOTE ?? 0) + 1;
+      }
+      for (const c of j.countries) {
+        if (c === "WORLDWIDE" || c === "REMOTE") continue;
+        cCounts[c] = (cCounts[c] ?? 0) + 1;
+      }
+    }
 
     let lastSyncAt: string | null = null;
     for (const p of platforms) {
@@ -45,11 +90,23 @@ export function RadarDashboard({
       }
     }
 
+    const cOpts: CountryOption[] = Object.entries(cCounts)
+      .map(([code, count]) => ({
+        code,
+        label: COUNTRY_NAMES[code] ?? code,
+        count,
+      }))
+      .sort((a, b) => b.count - a.count);
+
     return {
-      totalActive: jobs.length,
-      new24h,
-      worldwideCount,
-      lastSyncAt,
+      stats: {
+        totalActive: jobs.length,
+        new24h,
+        worldwideCount,
+        lastSyncAt,
+      },
+      platformCounts: pCounts,
+      countryOptions: cOpts,
     };
   }, [jobs, platforms]);
 
@@ -149,6 +206,8 @@ export function RadarDashboard({
       <FilterBar
         filters={filters}
         platforms={platforms}
+        platformCounts={platformCounts}
+        countryOptions={countryOptions}
         filteredCount={filteredJobs.length}
         onChange={setFilters}
       />

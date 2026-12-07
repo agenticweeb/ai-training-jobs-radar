@@ -4,18 +4,34 @@ import { Job, PlatformHealth } from "@/types/job";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+async function fetchAllActiveJobs(): Promise<Job[]> {
   const db = getServiceSupabase();
+  const allJobs: Job[] = [];
+  const pageSize = 1000;
 
-  const [{ data: jobs }, { data: platforms }, { data: runs }] = await Promise.all([
-    db
+  for (let offset = 0; offset < 3000; offset += pageSize) {
+    const { data, error } = await db
       .from("jobs")
       .select("*")
       .eq("is_active", true)
       .order("first_seen_at", { ascending: false })
-      .limit(500),
+      .range(offset, offset + pageSize - 1);
+
+    if (error || !data || data.length === 0) break;
+    allJobs.push(...(data as Job[]));
+    if (data.length < pageSize) break;
+  }
+
+  return allJobs;
+}
+
+export default async function HomePage() {
+  const db = getServiceSupabase();
+
+  const [jobs, { data: platforms }, { data: runs }] = await Promise.all([
+    fetchAllActiveJobs(),
     db.from("platforms").select("*").order("name", { ascending: true }),
-    db.from("scrape_runs").select("*").order("created_at", { ascending: false }).limit(50),
+    db.from("scrape_runs").select("*").order("created_at", { ascending: false }).limit(100),
   ]);
 
   const latestByPlatform = new Map<string, NonNullable<typeof runs>[number]>();
@@ -30,10 +46,5 @@ export default async function HomePage() {
     latest_run: latestByPlatform.get(p.id) ?? null,
   }));
 
-  return (
-    <RadarDashboard
-      initialJobs={(jobs as Job[]) ?? []}
-      initialPlatforms={health}
-    />
-  );
+  return <RadarDashboard initialJobs={jobs} initialPlatforms={health} />;
 }

@@ -5,10 +5,12 @@ from typing import Type
 
 from config import INITIAL_SEED_MODE
 from connectors import (
+    AlignerrConnector,
     AshbyConnector,
     BaseConnector,
     GreenhouseConnector,
     LeverConnector,
+    Micro1Connector,
     WorkableConnector,
 )
 from connectors.custom_registry import TARGET_PLATFORMS
@@ -28,6 +30,8 @@ CONNECTOR_MAP: dict[str, Type[BaseConnector]] = {
     "lever": LeverConnector,
     "ashby": AshbyConnector,
     "workable": WorkableConnector,
+    "micro1": Micro1Connector,
+    "alignerr": AlignerrConnector,
 }
 
 
