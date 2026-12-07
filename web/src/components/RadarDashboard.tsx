@@ -1,0 +1,193 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Job, JobFilters, PlatformHealth, UserJobStatus } from "@/types/job";
+import { FilterBar } from "./FilterBar";
+import { HealthModal } from "./HealthModal";
+import { JobCard } from "./JobCard";
+import { StatsHeader } from "./StatsHeader";
+
+interface RadarDashboardProps {
+  initialJobs: Job[];
+  initialPlatforms: PlatformHealth[];
+}
+
+const DEFAULT_FILTERS: JobFilters = {
+  country: "ALL",
+  category: "All",
+  minPay: 0,
+  hideActioned: true,
+  showSavedOnly: false,
+  platform: "ALL",
+  search: "",
+};
+
+export function RadarDashboard({
+  initialJobs,
+  initialPlatforms,
+}: RadarDashboardProps) {
+  const [jobs, setJobs] = useState<Job[]>(initialJobs);
+  const [platforms, setPlatforms] = useState<PlatformHealth[]>(initialPlatforms);
+  const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS);
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const stats = useMemo(() => {
+    const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
+    const new24h = jobs.filter((j) => new Date(j.first_seen_at).getTime() >= cutoff24h).length;
+    const worldwideCount = jobs.filter((j) => j.is_worldwide).length;
+
+    let lastSyncAt: string | null = null;
+    for (const p of platforms) {
+      const candidate = p.latest_run?.created_at ?? p.last_success_at;
+      if (candidate && (!lastSyncAt || candidate > lastSyncAt)) {
+        lastSyncAt = candidate;
+      }
+    }
+
+    return {
+      totalActive: jobs.length,
+      new24h,
+      worldwideCount,
+      lastSyncAt,
+    };
+  }, [jobs, platforms]);
+
+  const filteredJobs = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+
+    return jobs.filter((job) => {
+      if (filters.showSavedOnly && job.user_status !== "saved") {
+        return false;
+      }
+      if (
+        filters.hideActioned &&
+        !filters.showSavedOnly &&
+        (job.user_status === "applied" || job.user_status === "hidden")
+      ) {
+        return false;
+      }
+      if (filters.platform !== "ALL" && job.platform_id !== filters.platform) {
+        return false;
+      }
+      if (filters.category !== "All" && job.category !== filters.category) {
+        return false;
+      }
+      if (filters.country !== "ALL") {
+        if (filters.country === "WORLDWIDE" && !job.is_worldwide) {
+          return false;
+        } else if (filters.country === "REMOTE" && !job.is_remote) {
+          return false;
+        } else if (
+          filters.country !== "WORLDWIDE" &&
+          filters.country !== "REMOTE" &&
+          !job.countries.includes(filters.country) &&
+          !job.is_worldwide
+        ) {
+          return false;
+        }
+      }
+      if (filters.minPay > 0) {
+        if (job.pay_max_usd === null || job.pay_max_usd < filters.minPay) {
+          return false;
+        }
+      }
+      if (q) {
+        const haystack = `${job.title} ${job.company} ${job.category} ${job.location_raw ?? ""} ${job.tags.join(" ")}`.toLowerCase();
+        if (!haystack.includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [jobs, filters]);
+
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch("/api/jobs", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setJobs(data.jobs ?? []);
+        setPlatforms(data.platforms ?? []);
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
+  async function handleStatusChange(jobId: string, nextStatus: UserJobStatus) {
+    const previous = jobs;
+    setJobs((curr) =>
+      curr.map((j) => (j.id === jobId ? { ...j, user_status: nextStatus } : j))
+    );
+
+    const res = await fetch(`/api/jobs/${jobId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_status: nextStatus }),
+    });
+
+    if (!res.ok) {
+      setJobs(previous);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-obsidian">
+      <StatsHeader
+        totalActive={stats.totalActive}
+        new24h={stats.new24h}
+        worldwideCount={stats.worldwideCount}
+        platforms={platforms}
+        lastSyncAt={stats.lastSyncAt}
+        isRefreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        onOpenHealth={() => setHealthOpen(true)}
+      />
+
+      <FilterBar
+        filters={filters}
+        platforms={platforms}
+        filteredCount={filteredJobs.length}
+        onChange={setFilters}
+      />
+
+      <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6">
+        {filteredJobs.length === 0 ? (
+          <div className="rounded-xl border border-hairline bg-surface px-6 py-16 text-center">
+            <p className="font-display text-base font-medium text-[#F3F5F7]">
+              No matching roles found
+            </p>
+            <p className="mt-1 text-sm text-[#8D98A5]">
+              Adjust your country, category, or pay filters to widen the radar.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFilters(DEFAULT_FILTERS)}
+              className="mt-4 rounded-lg border border-hairline bg-obsidian px-4 py-2 text-xs font-medium text-[#F3F5F7] hover:border-[#344052]"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+            {filteredJobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                onStatusChange={handleStatusChange}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <HealthModal
+        open={healthOpen}
+        platforms={platforms}
+        onClose={() => setHealthOpen(false)}
+      />
+    </div>
+  );
+}
